@@ -51,3 +51,28 @@ test('writeCookies: signing out deletes only those rows, lookalikes stay signed 
   const left = spawnSync('sqlite3', [file, 'SELECT host_key FROM cookies ORDER BY host_key;'], { encoding: 'utf8' }).stdout.trim().split('\n')
   assert.deepEqual(left, ['claude.ai.example.com', 'evilclaude.ai', 'myclaude.com', 'notanthropic.com'])
 })
+
+test('a saved login reads back whole and goes back as it was, whatever its values hold', { skip: !hasSqlite && 'no sqlite3' }, () => {
+  const file = db()
+  // A line break, a quote, the list separators, a control character and letters beyond ASCII, as SQL text.
+  const odd = "'a' || char(10) || 'it''s|b' || char(31) || 'c^_d' || char(1) || 'é'"
+  const exec = input => {
+    const r = spawnSync('sqlite3', ['-bail', file], { input, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout
+  }
+  exec(`INSERT INTO cookies VALUES('a.claude.ai', 'odd', ${odd}, x'00ff1f0a'); INSERT INTO cookies VALUES('b.claude.ai', 'empty', '', NULL);`)
+  const dump = () => exec('SELECT hex(host_key), hex(name), hex(value), typeof(encrypted_value), hex(encrypted_value) FROM cookies ORDER BY 1, 2;')
+  const before = dump()
+
+  const saved = readCookies(file)
+  assert.equal(saved.rows.length, 7)
+  for (const r of saved.rows) assert.equal(r.length, saved.columns.length, 'one value per column')
+  assert.equal(hasSession(saved), true)
+
+  writeCookies(file, null)
+  assert.notEqual(dump(), before)
+  // As the Keychain keeps it: JSON.
+  writeCookies(file, JSON.parse(JSON.stringify(saved)))
+  assert.equal(dump(), before)
+})
