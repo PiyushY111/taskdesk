@@ -237,14 +237,18 @@ export function waitForSms(id: string, ms: number): Promise<SmsRequest | undefin
   });
 }
 
-/** What the phone shows (never a code): open requests first, then the last ended ones. `until`: when an approved
- *  code is dropped; 0 for every other state (an open request has no end). */
+const VIEW_MAX = 20;
+const isOpen = (r: SmsRequest) => r.state === 'pending' || r.state === 'approved';
+
+/** What the phone shows (never a code): open requests first, every one of them (each waits for the person), then the
+ *  last ended ones while there is room in VIEW_MAX; the newest first in both. `until`: when an approved code is dropped;
+ *  0 for every other state (an open request has no end). */
 export function smsView(person: string, now = Date.now()) {
   sweepSms(now);
   return [...all().values()]
     .filter((r) => r.person === person)
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 20)
+    .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || b.createdAt - a.createdAt)
+    .filter((r, i) => isOpen(r) || i < VIEW_MAX)
     .map((r) => ({ id: r.id, taskId: r.taskId, taskTitle: r.taskTitle, reason: r.reason, site: r.site, host: r.host, from: r.from ?? null, state: r.state, createdAt: r.createdAt, decidedAt: r.decidedAt ?? null, sender: r.sender ?? null, until: r.state === 'approved' ? (r.decidedAt ?? r.createdAt) + CODE_MS : 0 }));
 }
 

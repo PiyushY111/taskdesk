@@ -121,6 +121,24 @@ test('an open request waits for the person, the approved code runs out', () => {
   assert.equal(sms.takeCode(b.id), null);
 });
 
+test('the phone shows every open request, first, however many newer ones ended', () => {
+  const t0 = Date.now();
+  const ask = (taskId: string, at: number) => sms.requestSms({ ...ctx, taskId, reason: 'r', site: 'tk.de', host: 'login.tk.de' }, at).req.id;
+  const old = ask('old', t0 - 3600_000);
+  for (let i = 0; i < 20; i++) sms.denySms('alice', ask(`t${i}`, t0 - 60_000 + i), t0);
+  const newer = ask('newer', t0 - 120_000);
+  const view = sms.smsView('alice', t0);
+  assert.deepEqual(view.slice(0, 2).map((r) => r.id), [newer, old]);
+  // The ended ones fill the rest, newest first.
+  assert.deepEqual(view.slice(2).map((r) => r.taskId), Array.from({ length: 18 }, (_, i) => `t${19 - i}`));
+  // More open ones than that all show.
+  for (let i = 0; i < 25; i++) ask(`open${i}`, t0 + i);
+  const all = sms.smsView('alice', t0 + 100);
+  assert.equal(all.length, 27);
+  assert.ok(all.every((r) => r.state === 'pending'));
+  assert.deepEqual(sms.smsView('bob', t0), []);
+});
+
 test('an open request stays open across a restart; an approved code does not', () => {
   const { req } = sms.requestSms({ ...ctx, reason: 'r', site: 'tk.de', host: 'login.tk.de' });
   const { req: b } = sms.requestSms({ ...ctx, taskId: 't2', reason: 'r', site: 'tk.de', host: 'login.tk.de' });
