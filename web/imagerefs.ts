@@ -69,17 +69,19 @@ export function parseFileLine(line: string): { path: string; n?: number } {
 
 const ATTACHED = 'Attached files (open them with the Read tool):';
 
-/** Splits the file list the composer appends ("Attached files ...") off a message; `refs`: image number → its file. */
+/** Splits the file list the composer appends ("Attached files ...") off a message; `refs`: image number → its file.
+ *  The list is the header and the "- path" lines right under it. What comes after is the person's: a voice message's
+ *  transcript (server/voice.ts joinVoice). The phone apps read it back the same way: their cases are `files` in
+ *  web/picker.cases.json; change them together. */
 export function splitAttachments(text: string): { body: string; files: string[]; refs: Map<number, string> } {
-  const i = text.indexOf(ATTACHED);
+  const i = text.indexOf(`${ATTACHED}\n- `);
   if (i < 0) return { body: text, files: [], refs: new Map() };
-  const lines = text
-    .slice(i + ATTACHED.length)
-    .split('\n')
-    .map(parseFileLine)
-    .filter((l) => l.path);
+  const rest = text.slice(i + ATTACHED.length + 1).split('\n');
+  const end = rest.findIndex((l) => !l.startsWith('- '));
+  const after = end < 0 ? '' : rest.slice(end).join('\n');
+  const lines = (end < 0 ? rest : rest.slice(0, end)).map(parseFileLine).filter((l) => l.path);
   const refs = new Map(lines.filter((l) => l.n).map((l) => [l.n!, l.path] as [number, string]));
-  return { body: text.slice(0, i).trim(), files: lines.map((l) => l.path), refs };
+  return { body: [text.slice(0, i).trim(), after.trim()].filter(Boolean).join('\n\n'), files: lines.map((l) => l.path), refs };
 }
 
 /** The text split into plain parts and image labels, for showing the labels as chips. */

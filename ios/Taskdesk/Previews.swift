@@ -1059,7 +1059,6 @@ private struct PreviewWebView: UIViewRepresentable {
 /// shown as a short list instead. The same rule as web/picker.ts splitPicks; both run web/picker.cases.json.
 enum PickedBlock {
     static let head = "Elements picked in the preview (each one's screenshot is the image named):"
-    private static let attached = "Attached files (open them with the Read tool):"
 
     /// One picked element: its image number (0: none), its first line, where it is written, selector and page.
     struct Shown: Equatable, Decodable {
@@ -1070,14 +1069,15 @@ enum PickedBlock {
         var url: String
     }
 
-    /// A message's text without its block, and the elements in it.
+    /// A message's text without its block, and the elements in it. The block ends at the first empty line: the file list
+    /// or a voice message's transcript comes after it.
     static func split(_ text: String) -> (body: String, picks: [Shown]) {
         let at: String.Index
         if let r = text.range(of: "\n\(head)\n") { at = text.index(after: r.lowerBound) }
         else if text.hasPrefix("\(head)\n") { at = text.startIndex }
         else { return (text, []) }
         let rest = String(text[text.index(at, offsetBy: head.count + 1)...])
-        let end = rest.range(of: "\n\n\(attached)")
+        let end = rest.range(of: "\n\n")
         let block = end.map { String(rest[..<$0.lowerBound]) } ?? rest
         let after = end.map { String(rest[$0.lowerBound...]) } ?? ""
         var picks: [Shown] = []

@@ -116,6 +116,91 @@
           "url": "https://box.tailXXXX.ts.net:8443/versions.html"
         }
       ]
+    },
+    {
+      "name": "a voice message: the transcript after the block stays",
+      "text": "Look\n\nElements picked in the preview (each one's screenshot is the image named):\n- element: <button> \"Close\"\n  page: https://example.com/p\n  selector: nav > button\n  html: <button>Close</button>\n\nMake it bigger\nand blue",
+      "body": "Look\n\nMake it bigger\nand blue",
+      "picks": [
+        {
+          "n": 0,
+          "what": "<button> \"Close\"",
+          "source": "",
+          "selector": "nav > button",
+          "url": "https://example.com/p"
+        }
+      ]
+    },
+    {
+      "name": "a voice message with files too: list and transcript stay",
+      "text": "Elements picked in the preview (each one's screenshot is the image named):\n- element: <button> \"Close\"\n  page: https://example.com/p\n  selector: nav > button\n  html: <button>Close</button>\n\nAttached files (open them with the Read tool):\n- /tmp/b.pdf\n\nMake it bigger",
+      "body": "Attached files (open them with the Read tool):\n- /tmp/b.pdf\n\nMake it bigger",
+      "picks": [
+        {
+          "n": 0,
+          "what": "<button> \"Close\"",
+          "source": "",
+          "selector": "nav > button",
+          "url": "https://example.com/p"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "text and files",
+      "text": "See [image #1]\n\nAttached files (open them with the Read tool):\n- /tmp/a (1).png (image #1)\n- /tmp/b.pdf",
+      "body": "See [image #1]",
+      "files": [
+        "/tmp/a (1).png",
+        "/tmp/b.pdf"
+      ],
+      "refs": {
+        "1": "/tmp/a (1).png"
+      }
+    },
+    {
+      "name": "files only",
+      "text": "Attached files (open them with the Read tool):\n- /tmp/b.pdf",
+      "body": "",
+      "files": [
+        "/tmp/b.pdf"
+      ],
+      "refs": {}
+    },
+    {
+      "name": "a voice message: the transcript after the list is text",
+      "text": "Attached files (open them with the Read tool):\n- /tmp/plan.pdf\n\nPlease check page two.\nThen send it.",
+      "body": "Please check page two.\nThen send it.",
+      "files": [
+        "/tmp/plan.pdf"
+      ],
+      "refs": {}
+    },
+    {
+      "name": "typed text, a file and a transcript with a list",
+      "text": "Hi\n\nAttached files (open them with the Read tool):\n- /tmp/a.png (image #1)\n\n- first\n- second",
+      "body": "Hi\n\n- first\n- second",
+      "files": [
+        "/tmp/a.png"
+      ],
+      "refs": {
+        "1": "/tmp/a.png"
+      }
+    },
+    {
+      "name": "no list: left alone",
+      "text": " just text ",
+      "body": " just text ",
+      "files": [],
+      "refs": {}
+    },
+    {
+      "name": "the header inside a sentence is no list",
+      "text": "Why does it say \"Attached files (open them with the Read tool):\" here?\nRemove it.",
+      "body": "Why does it say \"Attached files (open them with the Read tool):\" here?\nRemove it.",
+      "files": [],
+      "refs": {}
     }
   ]
 }

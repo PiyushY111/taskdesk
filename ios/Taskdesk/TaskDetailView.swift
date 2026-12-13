@@ -2176,11 +2176,15 @@ enum Attachments {
     static let marker = "Attached files (open them with the Read tool):"
     /// A file line's image number ("/x.png (image #2)", web/imagerefs.ts): not part of the path.
     private static let numbered = #/^(.*\S)\s+\(image #(\d+)\)$/#
-    /// The typed text, the files, and which file each "[image #n]" in the text names.
+    /// The person's text, the files, and which file each "[image #n]" in the text names. The list is the marker and the
+    /// "- path" lines right under it; a voice message's transcript comes after it. The same rule as web/imagerefs.ts
+    /// splitAttachments; both run the `files` cases of web/picker.cases.json.
     static func split(_ text: String) -> (body: String, files: [String], refs: [Int: String]) {
-        guard let r = text.range(of: marker) else { return (text, [], [:]) }
+        guard let r = text.range(of: "\(marker)\n- ") else { return (text, [], [:]) }
         var refs: [Int: String] = [:]
-        let files = text[r.upperBound...].split(separator: "\n")
+        let lines = text[text.index(r.upperBound, offsetBy: -2)...].components(separatedBy: "\n")
+        let list = lines.prefix { $0.hasPrefix("- ") }
+        let files = list
             .map { line -> String in
                 let l = line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"^- "#, with: "", options: .regularExpression)
                 guard let m = l.wholeMatch(of: numbered), let n = Int(m.2) else { return l }
@@ -2188,7 +2192,9 @@ enum Attachments {
                 return String(m.1)
             }
             .filter { !$0.isEmpty }
-        return (String(text[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines), files, refs)
+        let body = [String(text[..<r.lowerBound]), lines.dropFirst(list.count).joined(separator: "\n")]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        return (body, files, refs)
     }
 
     /// The scheme of an image label's link inside a message ("taskdesk-image://2").

@@ -30,20 +30,29 @@ object Attachments {
     fun compose(text: String, paths: List<String>): String =
         if (paths.isEmpty()) text.trim() else "$text\n\n$MARKER\n${paths.joinToString("\n") { "- $it" }}".trim()
 
-    /** The typed part and the files of a message. */
+    /** A message cut at its file list: the text before it, its "- path" lines (right under the marker) and the text after
+     *  it (a voice message's transcript). Null: no list. */
+    private fun cut(text: String): Triple<String, List<String>, String>? {
+        val at = text.indexOf("$MARKER\n- ")
+        if (at < 0) return null
+        val rest = text.substring(at + MARKER.length + 1).split("\n")
+        val list = rest.takeWhile { it.startsWith("- ") }
+        return Triple(text.substring(0, at).trim(), list, rest.drop(list.size).joinToString("\n").trim())
+    }
+
+    /** The person's text and the files of a message. The same rule as web/imagerefs.ts splitAttachments; both run the
+     *  `files` cases of web/picker.cases.json. */
     fun split(text: String): Pair<String, List<String>> {
-        val at = text.indexOf(MARKER)
-        if (at < 0) return text to emptyList()
-        val files = text.substring(at + MARKER.length).lines().map { it.trim().removePrefix("- ").trim().replace(IMAGE_NUMBER, "") }.filter { it.isNotEmpty() }
-        return text.substring(0, at).trim() to files
+        val (before, list, after) = cut(text) ?: return text to emptyList()
+        val files = list.map { it.removePrefix("- ").trim().replace(IMAGE_NUMBER, "") }.filter { it.isNotEmpty() }
+        return listOf(before, after).filter { it.isNotEmpty() }.joinToString("\n\n") to files
     }
 
     /** Which file each image number names ("- /x.png (image #2)" → 2 to "/x.png"). */
     fun imageRefs(text: String): Map<Int, String> {
-        val at = text.indexOf(MARKER)
-        if (at < 0) return emptyMap()
-        return text.substring(at + MARKER.length).lines().mapNotNull { line ->
-            NUMBERED.find(line.trim().removePrefix("- ").trim())?.let { m -> m.groupValues[2].toInt() to m.groupValues[1] }
+        val (_, list, _) = cut(text) ?: return emptyMap()
+        return list.mapNotNull { line ->
+            NUMBERED.find(line.removePrefix("- ").trim())?.let { m -> m.groupValues[2].toInt() to m.groupValues[1] }
         }.toMap()
     }
     private val NUMBERED = Regex("""^(.*\S)\s+\(image #(\d+)\)$""")

@@ -4,7 +4,8 @@ import XCTest
 /// Elements picked in the preview, read back from a message: every case of web/picker.cases.json, the same cases
 /// web/picker.test.ts runs against splitPicks (web/picker.ts).
 final class PicksTests: XCTestCase {
-    struct Cases: Decodable { var cases: [Case] }
+    struct Cases: Decodable { var cases: [Case]; var files: [FilesCase] }
+    struct FilesCase: Decodable { var name: String; var text: String; var body: String; var files: [String]; var refs: [String: String] }
     struct Case: Decodable { var name: String; var text: String; var body: String; var picks: [PickedBlock.Shown] }
 
     func testSharedCases() throws {
@@ -15,6 +16,19 @@ final class PicksTests: XCTestCase {
             let got = PickedBlock.split(c.text)
             XCTAssertEqual(got.body, c.body, c.name)
             XCTAssertEqual(got.picks, c.picks, c.name)
+        }
+    }
+
+    /// The file list read back (Attachments.split): the same cases web/imagerefs.test.ts runs against splitAttachments.
+    func testSharedFilesCases() throws {
+        let url = try XCTUnwrap(Bundle(for: PicksTests.self).url(forResource: "picker.cases", withExtension: "json"))
+        let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url)).files
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for c in cases {
+            let got = Attachments.split(c.text)
+            XCTAssertEqual(got.body, c.body, c.name)
+            XCTAssertEqual(got.files, c.files, c.name)
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: got.refs.map { (String($0.key), $0.value) }), c.refs, c.name)
         }
     }
 

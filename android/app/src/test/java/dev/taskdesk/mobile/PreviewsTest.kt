@@ -149,6 +149,22 @@ class PicksTest {
         }
     }
 
+    /** The file list read back: the same cases web/imagerefs.test.ts and the iPhone run. */
+    @Test
+    fun everyFilesCase() {
+        val text = javaClass.classLoader!!.getResource("picker.cases.json")!!.readText()
+        val cases = Json.parseToJsonElement(text).jsonObject["files"]!!.jsonArray
+        assertTrue(cases.size >= 5)
+        for (c in cases) {
+            val o = c.jsonObject
+            val name = o["name"]!!.jsonPrimitive.content
+            val message = o["text"]!!.jsonPrimitive.content
+            val files = o["files"]!!.jsonArray.map { it.jsonPrimitive.content }
+            assertEquals(name, o["body"]!!.jsonPrimitive.content to files, Attachments.split(message))
+            assertEquals(name, o["refs"]!!.jsonObject.entries.associate { it.key.toInt() to it.value.jsonPrimitive.content }, Attachments.imageRefs(message))
+        }
+    }
+
     @Test
     fun theBlockOnlyCountsOnItsOwnLine() {
         val t = "I mean ${Picks.HEAD} here"

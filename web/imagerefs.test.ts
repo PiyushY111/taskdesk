@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as R from './imagerefs.ts';
 import { dropSpot, fileLine, goneRefs, parseFileLine, plainRefs, promptFirstLine, snapSelection } from './imagerefs.ts';
 
@@ -142,4 +143,15 @@ test('promptFirstLine strips [image #n] chips and skips image-only lines', () =>
   assert.equal(promptFirstLine('[image\u00A0#1]\n\nFix the bug'), 'Fix the bug');
   assert.equal(promptFirstLine('Check [image #1] here'), 'Check here');
   assert.equal(promptFirstLine('[image #1]'), '');
+});
+
+test('splitAttachments: the shared `files` cases of web/picker.cases.json', () => {
+  const { files } = JSON.parse(fs.readFileSync(new URL('./picker.cases.json', import.meta.url), 'utf8')) as {
+    files: Array<{ name: string; text: string; body: string; files: string[]; refs: Record<string, string> }>;
+  };
+  assert.ok(files.length >= 5);
+  for (const c of files) {
+    const got = R.splitAttachments(c.text);
+    assert.deepEqual({ ...got, refs: Object.fromEntries(got.refs) }, { body: c.body, files: c.files, refs: c.refs }, c.name);
+  }
 });

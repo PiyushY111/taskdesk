@@ -697,16 +697,15 @@ export function pickName(selector: string, max = 28): string {
 /** One picked element read back from a sent message, for the chat (its first line, the source when there is one). */
 export type PickedShown = { n: number; what: string; source: string; selector: string; url: string };
 
-const ATTACHED = 'Attached files (open them with the Read tool):';
-
-/** A message's text without its block, and the elements in it. The phone apps read it back the same way: their
+/** A message's text without its block, and the elements in it. The block ends at the first empty line (its own lines
+ *  have none): the file list or a voice message's transcript comes after it. The phone apps read it back the same way: their
  *  cases are web/picker.cases.json (web/picker.test.ts, ios/TaskdeskTests/PicksTests.swift); change them together. */
 export function splitPicks(text: string): { body: string; picks: PickedShown[] } {
   const i = text.indexOf(`\n${PICKED_HEAD}\n`);
   const at = i >= 0 ? i + 1 : text.startsWith(`${PICKED_HEAD}\n`) ? 0 : -1;
   if (at < 0) return { body: text, picks: [] };
   const rest = text.slice(at + PICKED_HEAD.length + 1);
-  const end = rest.indexOf(`\n\n${ATTACHED}`);
+  const end = rest.indexOf('\n\n');
   const block = end >= 0 ? rest.slice(0, end) : rest;
   const after = end >= 0 ? rest.slice(end) : '';
   const picks: PickedShown[] = [];

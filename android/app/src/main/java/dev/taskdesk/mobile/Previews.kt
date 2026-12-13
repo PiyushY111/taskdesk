@@ -278,7 +278,6 @@ object PreviewTap {
  */
 object Picks {
     const val HEAD = "Elements picked in the preview (each one's screenshot is the image named):"
-    private const val ATTACHED = "Attached files (open them with the Read tool):"
 
     /** One picked element: its screenshot's image number (0: none), its first line, where it is written, selector, page. */
     data class Shown(val n: Int, val what: String, val source: String, val selector: String, val url: String)
@@ -288,13 +287,14 @@ object Picks {
     private val FRAMEWORK = Regex("^(react|vue|svelte|angular)$")
     private val SOURCE = Regex(""" · (?:written )?at (\S+)""")
 
-    /** The message's text without the block, and the elements in it. */
+    /** The message's text without the block, and the elements in it. The block ends at the first empty line: the file list
+     *  or a voice message's transcript comes after it. */
     fun split(text: String): Pair<String, List<Shown>> {
         val i = text.indexOf("\n$HEAD\n")
         val at = if (i >= 0) i + 1 else if (text.startsWith("$HEAD\n")) 0 else -1
         if (at < 0) return text to emptyList()
         val rest = text.substring(at + HEAD.length + 1)
-        val end = rest.indexOf("\n\n$ATTACHED")
+        val end = rest.indexOf("\n\n")
         val block = if (end >= 0) rest.substring(0, end) else rest
         val after = if (end >= 0) rest.substring(end) else ""
         data class M(val n: Int, val what: String, var source: String = "", var selector: String = "", var url: String = "")
