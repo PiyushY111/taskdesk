@@ -24,8 +24,11 @@ export function dueZone(tz: string | null | undefined): ((wall: number) => numbe
   return zone ? (wall) => instantOf(wall, -Infinity, zone)! : undefined;
 }
 
+const HOUR = 3_600_000;
+
 /** Next time (ms) a 5-field cron matches, after `from`, on the wall clock of `tz` (the server's zone when none or
- *  unknown). Null when the cron is invalid. */
+ *  unknown). Null when the cron is invalid. An hour the clock shows twice (fall back) counts once, but a job of every
+ *  hour ("0 * * * *", every 15 minutes) runs through both. */
 export function nextCron(expr: string, from: number, tz?: string | null): number | null {
   const f = expr.trim().split(/\s+/);
   if (f.length !== 5) return null;
@@ -63,35 +66,45 @@ export function nextCron(expr: string, from: number, tz?: string | null): number
   const domAny = f[2] === '*';
   const dowAny = f[4] === '*';
   const zone = zoneOrNull(tz) ?? undefined;
-  // Walk the wall clock (a UTC date whose fields are the zone's), then turn the match into an instant.
-  const d = new Date(wallOf(from, zone));
-  d.setUTCSeconds(0, 0);
-  d.setUTCMinutes(d.getUTCMinutes() + 1);
-  for (let i = 0; i < 200_000; i++) {
-    if (!mon.has(d.getUTCMonth() + 1)) {
-      d.setUTCMonth(d.getUTCMonth() + 1, 1);
-      d.setUTCHours(0, 0, 0, 0);
-      continue;
-    }
-    const dayOk = domAny && dowAny ? true : domAny ? dow.has(d.getUTCDay()) : dowAny ? dom.has(d.getUTCDate()) : dom.has(d.getUTCDate()) || dow.has(d.getUTCDay());
-    if (!dayOk) {
-      d.setUTCDate(d.getUTCDate() + 1);
-      d.setUTCHours(0, 0, 0, 0);
-      continue;
-    }
-    if (!hour.has(d.getUTCHours())) {
-      d.setUTCHours(d.getUTCHours() + 1, 0, 0, 0);
-      continue;
-    }
-    if (!min.has(d.getUTCMinutes())) {
+  // Walk the wall clock (a UTC date whose fields are the zone's) from `wall` on, then turn the match into an instant.
+  const walk = (wall: number): number | null => {
+    const d = new Date(wall);
+    d.setUTCSeconds(0, 0);
+    d.setUTCMinutes(d.getUTCMinutes() + 1);
+    for (let i = 0; i < 200_000; i++) {
+      if (!mon.has(d.getUTCMonth() + 1)) {
+        d.setUTCMonth(d.getUTCMonth() + 1, 1);
+        d.setUTCHours(0, 0, 0, 0);
+        continue;
+      }
+      const dayOk = domAny && dowAny ? true : domAny ? dow.has(d.getUTCDay()) : dowAny ? dom.has(d.getUTCDate()) : dom.has(d.getUTCDate()) || dow.has(d.getUTCDay());
+      if (!dayOk) {
+        d.setUTCDate(d.getUTCDate() + 1);
+        d.setUTCHours(0, 0, 0, 0);
+        continue;
+      }
+      if (!hour.has(d.getUTCHours())) {
+        d.setUTCHours(d.getUTCHours() + 1, 0, 0, 0);
+        continue;
+      }
+      if (!min.has(d.getUTCMinutes())) {
+        d.setUTCMinutes(d.getUTCMinutes() + 1, 0, 0);
+        continue;
+      }
+      const at = instantOf(d.getTime(), from, zone);
+      if (at !== null) return at;
       d.setUTCMinutes(d.getUTCMinutes() + 1, 0, 0);
-      continue;
     }
-    const at = instantOf(d.getTime(), from, zone);
-    if (at !== null) return at;
-    d.setUTCMinutes(d.getUTCMinutes() + 1, 0, 0);
-  }
-  return null;
+    return null;
+  };
+  const wall = wallOf(from, zone);
+  const next = walk(wall);
+  if (next === null || hour.size < 24) return next;
+  // The clock goes back before `next`: the walk went past the hour it shows again, so start that much earlier (times
+  // up to `from` do not match again). Whole hours only: where it goes back 30 minutes (Lord Howe Island), an hourly
+  // job would run twice within the hour.
+  const back = wall - Math.floor(from / 1000) * 1000 - (wallOf(next, zone) - next);
+  return back > 0 && back % HOUR === 0 ? walk(wall - back) : next;
 }
 
 /** The person's current time zone (Settings `timeZone`, reported by their app), else null. `owner`: a task's owner. */

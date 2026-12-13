@@ -66,6 +66,36 @@ test('across daylight saving time it stays 9:00 in Los Angeles', () => {
   assert.equal(iso(nextCron('0 9 * * *', at('2027-03-27T08:00:00Z'), 'Europe/Berlin')), '2027-03-28T07:00:00.000Z');
 });
 
+test('a job of every hour keeps its pace while the clock shows an hour twice', () => {
+  const runs = (cron: string, from: string, n: number, tz?: string) => {
+    const out: string[] = [];
+    for (let t: number | null = at(from); out.length < n; ) {
+      t = nextCron(cron, t!, tz);
+      out.push(iso(t)!.slice(0, 16));
+    }
+    return out;
+  };
+  // Sun 7 Nov 2027 in LA: 1:00-2:00 PDT is 08:00-09:00 UTC, then 1:00-2:00 again in PST, 09:00-10:00 UTC.
+  assert.deepEqual(runs('0 * * * *', '2027-11-07T07:30:00Z', 4, LA), ['2027-11-07T08:00', '2027-11-07T09:00', '2027-11-07T10:00', '2027-11-07T11:00']);
+  assert.deepEqual(runs('*/15 * * * *', '2027-11-07T08:40:12.345Z', 6, LA), ['2027-11-07T08:45', '2027-11-07T09:00', '2027-11-07T09:15', '2027-11-07T09:30', '2027-11-07T09:45', '2027-11-07T10:00']);
+  assert.deepEqual(runs('20 0-23 * * *', '2027-11-07T08:20:00Z', 2, LA), ['2027-11-07T09:20', '2027-11-07T10:20']);
+  // Every hour on Mondays only, seen from before the change: its first run is not moved.
+  assert.deepEqual(runs('0 * * * 1', '2027-11-06T12:00:00Z', 1, LA), ['2027-11-08T08:00']);
+  // Spring forward skips no run and adds none.
+  assert.deepEqual(runs('*/30 * * * *', '2027-03-14T09:20:00Z', 3, LA), ['2027-03-14T09:30', '2027-03-14T10:00', '2027-03-14T10:30']);
+  // Set hours run once, as before: at 1:00 and 1:30 only the first time the clock shows them.
+  assert.deepEqual(runs('*/30 1 * * *', '2027-11-07T07:30:00Z', 3, LA), ['2027-11-07T08:00', '2027-11-07T08:30', '2027-11-08T09:00']);
+  // The server's own zone too (Berlin, last Sunday of October: 2:00-3:00 twice, 00:00-02:00 UTC).
+  process.env.TZ = 'Europe/Berlin';
+  try {
+    assert.deepEqual(runs('0 * * * *', '2027-10-30T23:30:00Z', 4), ['2027-10-31T00:00', '2027-10-31T01:00', '2027-10-31T02:00', '2027-10-31T03:00']);
+  } finally {
+    process.env.TZ = 'UTC';
+  }
+  // Where the clock goes back 30 minutes, an hourly job still never runs twice within the hour.
+  assert.deepEqual(runs('45 * * * *', '2027-04-03T14:30:00Z', 2, 'Australia/Lord_Howe'), ['2027-04-03T14:45', '2027-04-03T16:15']);
+});
+
 test('the gap check of a cron is the same in any zone', () => {
   assert.equal(checkCron('0 9 * * *', undefined, LA).ok, true);
   assert.equal(checkCron('*/20 * * * *', undefined, LA).ok, false);
